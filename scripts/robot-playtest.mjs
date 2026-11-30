@@ -20,7 +20,7 @@
  *   CONCURRENCY  games at once on one server (default 3; a restart game gets its own server)
  *   SCALE        timers and fault lengths as a share of the rulebook's (default 0.25: 90 s turn → 22.5 s)
  *   SEED         soak: picks the games (default "soak")
- *   ONLY         play only the games whose id contains this text
+ *   ONLY         play only the games whose id contains this text (comma-separated: any of them)
  *   REPORT       where to write the Markdown report (default robot-report.md in the scratch folder)
  *   OUT_DIR      folder for server logs and saved rooms (default a new temp folder)
  *   HEADED=1     show the browsers
@@ -48,6 +48,7 @@ import {
   compileOrThrow,
   readRawContent,
 } from "../packages/sim/src/index.ts";
+import { DURATION } from "../apps/web/src/animation.ts";
 import { createProxy } from "./robot/proxy.mjs";
 import { freePort, startServer } from "./robot/server.mjs";
 import { finishGame, shortProfile, soakProfile } from "./robot/scenarios.mjs";
@@ -566,8 +567,17 @@ class Game {
     await this.start();
   }
 
+  /** The tab of whoever is host now (the role passes on when the host is away). */
+  async host() {
+    for (const r of this.live()) {
+      const snap = await r.snap();
+      if (snap?.room && snap.seat === snap.room.host) return r;
+    }
+    return this.robots[0];
+  }
+
   async start() {
-    const host = this.robots[0];
+    const host = await this.host();
     const n = this.live().length;
     await host.page.waitForFunction(
       (count) => document.querySelectorAll(".seats li").length === count,
@@ -657,6 +667,17 @@ class Game {
   }
 
   async finish() {
+    // A player removed in the update that ended the game: their tab is told too.
+    await Promise.all(
+      this.live().map(async (r) => {
+        const told = await r.page
+          .getByText("You have been removed from this room.")
+          .waitFor({ timeout: 3000 })
+          .then(() => true)
+          .catch(() => false);
+        if (told) r.status = r.expectKick ? "kicked" : "removed";
+      }),
+    );
     const live = this.live();
     // Every tab still in the game shows the result card after the reveal, on the same seq.
     const shown = [];
@@ -750,11 +771,12 @@ class Game {
       this.problem(`${r.name} (phone): a button ${Math.round(r.phone.minButton)} px (< 44)`);
     if (r.phone.hScroll > 0)
       this.problem(`${r.name} (phone): horizontal scroll seen ${r.phone.hScroll} times`);
-    const short = r.phone.flips.filter((f) => f.ms < 2000);
+    // Each kind at its full length (the Repellent follows its shark card and is shorter by design).
+    const short = r.phone.flips.filter((f) => f.ms < (DURATION[f.step] ?? 2000) - 1);
     const outside = r.phone.flips.filter((f) => f.outside);
     if (short.length)
       this.problem(
-        `${r.name} (phone): ${short.length} card flips scheduled under 2 s (${short.map((f) => f.ms).join(", ")} ms)`,
+        `${r.name} (phone): ${short.length} card flips shortened (${short.map((f) => `${f.step} ${f.ms}`).join(", ")} ms)`,
       );
     if (outside.length)
       this.problem(`${r.name} (phone): ${outside.length} card flips outside the screen`);
@@ -762,15 +784,21 @@ class Game {
       (e) => e.type === "cardDrawn" || e.type === "eventDrawn" || e.type === "sharkRepelled",
     ).length;
     r.phone.expectedCards = expected;
-    const untouched = r.pageSwaps === 0 && !r.faulted && r.status === "playing";
+    // A reconnect (a fault, or the server restarting) shows the view as it is: cards in flight are dropped.
+    const untouched =
+      r.pageSwaps === 0 && !r.faulted && r.status === "playing" && !this.spec.restart;
     if (untouched && r.phone.flips.length < expected) {
-      this.problem(`${r.name} (phone): ${r.phone.flips.length} of ${expected} drawn cards shown`);
+      const by = (kind, type) =>
+        `${kind} ${r.phone.flips.filter((f) => f.step === kind).length}/${audit.events.filter((e) => e.type === type).length}`;
+      this.problem(
+        `${r.name} (phone): ${r.phone.flips.length} of ${expected} drawn cards shown (${by("card", "cardDrawn")}, ${by("event", "eventDrawn")}, ${by("repelled", "sharkRepelled")}})`,
+      );
     }
   }
 
   async rematch() {
     this.note("rematch");
-    const host = this.robots[0];
+    const host = await this.host();
     if (host.status !== "playing") return;
     const firstAudit = this.audit;
     await host.page.getByRole("button", { name: "Play again" }).click();
@@ -801,7 +829,9 @@ const games = (
     : shortProfile()
 )
   .map(finishGame)
-  .filter((g) => !process.env.ONLY || g.id.includes(process.env.ONLY));
+  .filter(
+    (g) => !process.env.ONLY || process.env.ONLY.split(",").some((part) => g.id.includes(part)),
+  );
 
 console.log(
   `robot playtest: ${games.length} games, profile ${PROFILE}, scale ${SCALE}, timers ${JSON.stringify(TIMERS)}`,
