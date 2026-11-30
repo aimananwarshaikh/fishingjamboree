@@ -62,3 +62,27 @@ jobs:
       - name: Server log
         if: always()
         run: cat "$RUNNER_TEMP/server.log"
+
+  robot-playtest:
+    name: robot playtest (short profile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g playwright && playwright install --with-deps chromium
+      # No VITE_SERVER_URL: the page connects back to its own address, so each
+      # robot player's traffic goes through that player's network proxy.
+      - run: pnpm --filter @fishingjamboree/web build
+      - name: Robot playtest (3 games, short timers, faults)
+        run: NODE_PATH="$(npm root -g)" pnpm robot
+        env:
+          OUT_DIR: ${{ runner.temp }}/robot
+      - name: Report and server logs
+        if: always()
+        run: cat "$RUNNER_TEMP/robot/robot-report.md" "$RUNNER_TEMP"/robot/server-*.log || true

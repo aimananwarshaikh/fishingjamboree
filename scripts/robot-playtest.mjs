@@ -392,7 +392,8 @@ class Robot {
       }
       await sleep(300 + Math.random() * 1200);
     } else {
-      await sleep(60);
+      // A player who does not watch the animations, but still reads the buttons.
+      await sleep(500 + Math.random() * 700);
     }
     const now = await this.snap();
     if (!now || now.seq !== s.seq || now.pending) return;
@@ -588,7 +589,13 @@ class Game {
   }
 
   async playOnce(withFaults) {
-    if (!withFaults) for (const r of this.robots) r.spec = { ...r.spec, faults: [] };
+    // The rematch only has to show the room plays again: no faults, and quick
+    // players, except phones kept at their pace so their cards are still checked.
+    if (!withFaults) {
+      for (const r of this.robots) {
+        r.spec = { ...r.spec, faults: [], pace: r.spec.device === "phone" ? r.spec.pace : "quick" };
+      }
+    }
     this.over = false;
     this.ended = false;
     const loops = this.live().map((r) => r.loop());

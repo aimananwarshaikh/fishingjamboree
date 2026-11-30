@@ -119,7 +119,7 @@ export function finishGame(game, index) {
   game.players.forEach((p, i) => {
     p.name = NAMES[i];
     p.style = p.style ?? STYLES[(offset + i) % STYLES.length];
-    // "human": waits for the animation, then thinks a little; "quick": clicks as soon as it can.
+    // "human": waits for the animation, then thinks a little; "quick": does not watch them, clicks within 0.5–1.2 s.
     p.pace = p.pace ?? (r() < 0.25 ? "quick" : "human");
     p.faults = p.faults ?? [];
   });
