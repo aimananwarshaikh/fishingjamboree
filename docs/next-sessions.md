@@ -15,7 +15,7 @@ When the human playtests happen, use the B7 part 2 prompt at the end of this fil
 
 After each session, delete its section here or mark it done, and update the CLAUDE.md Status.
 
-## 1. Robot playtests and fixes [OPUS]
+## 1. Robot playtests and fixes [OPUS] (done 2026-11-30: `docs/robot-report-2026-11-30.md`)
 
 ```text
 This session is Milestone B, phase B7 [OPUS], part 2: robot playtests while human playtests are on hold.

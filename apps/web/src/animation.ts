@@ -108,7 +108,10 @@ export function stepDuration(step: AnimStep): number {
 export const MAX_LAG_MS = 4_000;
 /** The same while it is this tab's player's turn: their 90 s are running. */
 export const MY_TURN_LAG_MS = 1_500;
-/** Further behind than this (normal speed), the queue skips to the view. */
+/**
+ * Further behind than this once caught up (the cards waiting, plus the catch-up
+ * limit), the queue skips to the view, keeping only the newest cards that fit.
+ */
 export const SKIP_LAG_MS = 15_000;
 /** A shortened step never plays faster than this share of its normal length; below it, it is dropped. */
 export const MIN_SPEED = 0.15;
@@ -321,31 +324,48 @@ export function enqueueUpdate(
   const heldMs = sum(todo.filter((t) => holdsPace(t.step)));
   // The cards come on top of the catch-up limit, so the ships still sail.
   const lag = tail - now + flexMs;
+  const limit = options.myTurn ? MY_TURN_LAG_MS : MAX_LAG_MS;
+  // How far behind the board is once the catch-up has shortened (or dropped)
+  // the steps that give way: never below what is playing now.
+  const caughtUp = Math.min(lag, Math.max(limit, tail - now));
 
-  const skip = options.reducedMotion === true || lag + heldMs > SKIP_LAG_MS;
+  // Too far behind even so (several cards waiting, B7 robot playtests): the
+  // steps that give way are dropped, and only the newest cards that fit in
+  // SKIP_LAG_MS are kept. With reduced motion nothing but the reveal plays.
+  const skip = options.reducedMotion === true || caughtUp + heldMs > SKIP_LAG_MS;
   let speed = 1; // share of normal length, for the steps that give way
   if (skip) speed = 0;
   else {
-    const limit = options.myTurn ? MY_TURN_LAG_MS : MAX_LAG_MS;
     if (lag > limit && flexMs > 0) speed = Math.max(0, (limit - (tail - now)) / flexMs);
     if (speed < MIN_SPEED) speed = 0;
+  }
+  const keptCards = new Set<number>();
+  if (skip && options.reducedMotion !== true) {
+    let room = SKIP_LAG_MS - (tail - now);
+    for (let i = todo.length - 1; i >= 0; i--) {
+      const step = todo[i]!.step;
+      if (!holdsPace(step)) continue;
+      if (stepDuration(step) > room) break;
+      room -= stepDuration(step);
+      keptCards.add(i);
+    }
   }
 
   let t = tail;
   let nextId = queue.nextId;
   const scheduled: ScheduledStep[] = [...playing];
-  for (const { seq, step } of todo) {
+  todo.forEach(({ seq, step }, i) => {
     const length = keepsPace(step)
       ? stepDuration(step)
       : holdsPace(step)
-        ? skip
+        ? skip && !keptCards.has(i)
           ? 0
           : stepDuration(step)
         : stepDuration(step) * speed;
-    if (length <= 0) continue; // skipped: the view already shows the outcome
+    if (length <= 0) return; // skipped: the view already shows the outcome
     scheduled.push({ id: nextId++, seq, step, start: t, end: t + length });
     t += length;
-  }
+  });
   return { seq: update.seq, steps: scheduled, nextId };
 }
 

@@ -172,6 +172,7 @@ A seat is never freed during a game. The game is not paused for the other player
 - A removed player's ship leaves the board; they get no more turns, cannot win, and are shown in the results. Their seat stays in `RoomInfo` with `removed: true`; their token stops working (`rejoin` answers `kicked`).
 - Their connection is sent `error` `kicked` (after the update that removed them) and then has no seat; the socket stays open.
 - If the host is removed (after missed turns), the lowest remaining seat becomes host.
+- In a game, a host who becomes **away** (grace or budget spent, or `leave`) hands the role to the lowest seat that is connected, not away and not removed (decided 2026-11-30 after the B7 robot playtests: otherwise nobody could remove players or start a rematch). Everyone gets the `room` message with the new `host`. The role does not come back when they return. With nobody connected it passes to the first player to rejoin.
 - With one player left the game ends at once and they win (`result.reason` is `last-player`).
 - Only the host can kick (`not-host`); not themselves, an unknown or already removed seat, or after the game (`cannot-kick`).
 

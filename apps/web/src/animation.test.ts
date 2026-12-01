@@ -313,18 +313,32 @@ describe("enqueueUpdate: timing", () => {
     }
   });
 
-  it("still drops a drawn card on a skip and with reduced motion", () => {
+  it("keeps a drawn card when far behind (only the ships give way); drops it with reduced motion", () => {
+    // B7 robot playtests: quick players put the phones over the skip limit and
+    // every card waiting was dropped. Ships and dice are dropped; the card plays.
     const lots = Array.from({ length: 40 }, () => ev.moved("p1", [1, 2, 3, 4, 5, 6, 7]));
-    const skipped = enqueueUpdate(
-      resetQueue(emptyQueue, 0),
-      update(1, [...lots, ev.drew("p1")]),
-      0,
-    );
-    expect(skipped.steps).toEqual([]);
+    const q = enqueueUpdate(resetQueue(emptyQueue, 0), update(1, [...lots, ev.drew("p1")]), 0);
+    expect(q.steps.map((s) => s.step.kind)).toEqual(["card"]);
+    expect(q.steps[0]!.end - q.steps[0]!.start).toBe(DURATION.card);
     const reduced = enqueueUpdate(resetQueue(emptyQueue, 0), update(1, [ev.drew("p1")]), 0, {
       reducedMotion: true,
     });
     expect(reduced.steps).toEqual([]);
+  });
+
+  it("with more cards waiting than fit in SKIP_LAG_MS, keeps the newest ones", () => {
+    let q: AnimQueue = resetQueue(emptyQueue, 0);
+    for (let seq = 1; seq <= 9; seq++) {
+      q = enqueueUpdate(q, update(seq, [ev.rolled("p1", 3), ev.drew("p1")]), 0);
+    }
+    const cards = q.steps.filter((s) => s.step.kind === "card");
+    const fit = Math.floor(SKIP_LAG_MS / DURATION.card);
+    expect(cards.length).toBeGreaterThanOrEqual(fit - 1);
+    expect(cards.length).toBeLessThanOrEqual(fit);
+    // The newest card is always among them, and the queue stays within the limit.
+    expect(cards[cards.length - 1]!.seq).toBe(9);
+    expect(queueEnd(q)!).toBeLessThanOrEqual(SKIP_LAG_MS + DURATION.card + 1e-6);
+    for (const c of cards) expect(c.end - c.start).toBe(DURATION.card);
   });
 
   it("does not shorten the step already playing", () => {

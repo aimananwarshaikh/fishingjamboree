@@ -545,6 +545,7 @@ export class ServerCore {
     seat.left = false;
     seat.away = false;
     this.conns.set(conn, { room, seat });
+    this.passHostIfAway(room);
     room.rev += 1;
     this.welcome(out, room, seat);
     this.broadcastRoom(out, room, conn);
@@ -847,6 +848,7 @@ export class ServerCore {
   private markAway(out: Outbound[], room: Room, seat: Seat) {
     this.chargeGrace(room, seat);
     seat.away = true;
+    this.passHostIfAway(room);
     room.rev += 1;
     this.broadcastRoom(out, room);
   }
@@ -935,6 +937,21 @@ export class ServerCore {
     return seat;
   }
 
+  /**
+   * In a game, an away host hands the role to the first seat that is
+   * connected, not away and not removed, so someone can still remove players
+   * and start a rematch (B7 robot playtests; rulebook "Online play"). The role
+   * does not come back when they return. With nobody to take it, the role
+   * stays until someone rejoins.
+   */
+  private passHostIfAway(room: Room) {
+    if (room.status !== "playing") return;
+    const host = room.seats.find((s) => s.id === room.host);
+    if (host && !host.away && !host.removed) return;
+    const next = room.seats.find((s) => s.conn !== null && !s.away && !s.removed);
+    if (next) room.host = next.id;
+  }
+
   /** A connection is arriving: the room is no longer idle. */
   private occupy(room: Room) {
     if (room.emptySince === null) return;
@@ -960,6 +977,7 @@ export class ServerCore {
     // No grace after `leave`, or once the player's budget is spent.
     seat.away = playing && (left || seat.graceLeftMs <= 0);
     seat.graceFrom = playing && !seat.away ? this.now() : null;
+    this.passHostIfAway(room);
     room.rev += 1;
     if (room.seats.every((s) => s.conn === null)) {
       room.emptySince = this.now();
