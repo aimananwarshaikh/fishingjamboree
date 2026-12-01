@@ -7,11 +7,11 @@ in its heading, and paste the prompt as it is. Run them one at a time: each one 
 
 When the human playtests happen, use the B7 part 2 prompt at the end of this file.
 
-| Order | Session                                   | Model                                     | Needs you?                                         |
-| ----- | ----------------------------------------- | ----------------------------------------- | -------------------------------------------------- |
-| 1     | Robot playtests and fixes                 | Opus                                      | Only to confirm the plan and any rule change       |
-| 2     | End-of-Milestone-B review, then its fixes | Opus at max effort (review), Opus (fixes) | Decisions on what the review finds                 |
-| 3     | VM deploy                                 | Sonnet (networking → Opus)                | Yes: about an hour, signing up and following along |
+| Order | Session                                          | Model                                     | Needs you?                                         |
+| ----- | ------------------------------------------------ | ----------------------------------------- | -------------------------------------------------- |
+| 1     | Robot playtests and fixes                        | Opus                                      | Only to confirm the plan and any rule change       |
+| 2     | End-of-Milestone-B review (done), then its fixes | Opus at max effort (review), Opus (fixes) | Decisions on what the review finds                 |
+| 3     | VM deploy                                        | Sonnet (networking → Opus)                | Yes: about an hour, signing up and following along |
 
 After each session, delete its section here or mark it done, and update the CLAUDE.md Status.
 
@@ -47,7 +47,7 @@ so the review runs on Opus at max effort in a fresh session (no memory of the bu
 docs against the code rather than trust it. The fixes are a separate Opus session (high effort), after you have
 answered the review's questions.
 
-### 2a. The review [OPUS, max effort]
+### 2a. The review [OPUS, max effort] (done 2026-12-01: `docs/review-2026-12-01.md`; nothing fixed, 7 questions for the designer)
 
 ```text
 This session is an independent review at the end of Milestone B (before release 1) [OPUS, max effort]. Treat this code as new to you: earlier sessions of the same model built it, so do not trust the docs' claims of what was done, checked or fixed. Verify each claim you rely on against the code and by running things, and look actively for what the builders missed. Do not fix anything: write the review.
