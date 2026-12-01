@@ -7,11 +7,11 @@ in its heading, and paste the prompt as it is. Run them one at a time: each one 
 
 When the human playtests happen, use the B7 part 2 prompt at the end of this file.
 
-| Order | Session                                   | Model                        | Needs you?                                         |
-| ----- | ----------------------------------------- | ---------------------------- | -------------------------------------------------- |
-| 1     | Robot playtests and fixes                 | Opus                         | Only to confirm the plan and any rule change       |
-| 2     | End-of-Milestone-B review, then its fixes | Fable (review), Opus (fixes) | Decisions on what the review finds                 |
-| 3     | VM deploy                                 | Sonnet (networking → Opus)   | Yes: about an hour, signing up and following along |
+| Order | Session                                   | Model                                     | Needs you?                                         |
+| ----- | ----------------------------------------- | ----------------------------------------- | -------------------------------------------------- |
+| 1     | Robot playtests and fixes                 | Opus                                      | Only to confirm the plan and any rule change       |
+| 2     | End-of-Milestone-B review, then its fixes | Opus at max effort (review), Opus (fixes) | Decisions on what the review finds                 |
+| 3     | VM deploy                                 | Sonnet (networking → Opus)                | Yes: about an hour, signing up and following along |
 
 After each session, delete its section here or mark it done, and update the CLAUDE.md Status.
 
@@ -42,27 +42,29 @@ Rules:
 
 ## 2. End-of-Milestone-B review, then its fixes
 
-Two sessions. The review is written by a model that did not build the code, so it reads with fresh eyes. The
-fixes are a separate Opus session, after you have answered the review's questions.
+Two sessions. The review was planned for Fable, a model that did not build the code; Fable is not available (2026-12-01),
+so the review runs on Opus at max effort in a fresh session (no memory of the build), told to verify every claim in the
+docs against the code rather than trust it. The fixes are a separate Opus session (high effort), after you have
+answered the review's questions.
 
-### 2a. The review [FABLE]
+### 2a. The review [OPUS, max effort]
 
 ```text
-This session is an independent review at the end of Milestone B (before release 1) [FABLE]. You have not seen this code before. Do not fix anything: write the review.
+This session is an independent review at the end of Milestone B (before release 1) [OPUS, max effort]. Treat this code as new to you: earlier sessions of the same model built it, so do not trust the docs' claims of what was done, checked or fixed. Verify each claim you rely on against the code and by running things, and look actively for what the builders missed. Do not fix anything: write the review.
 
-Read first: CLAUDE.md, docs/rulebook.md (the single source of truth), docs/rulebook-engine-notes.md, docs/architecture.md, docs/protocol.md, docs/deploy.md, docs/bonus-awards.md, docs/balance/b6-report.md, docs/next-steps.md, and the two earlier reviews (docs/review-2026-11-17.md, the oldest, and docs/review-2026-11-14.md, the end-of-B1 review) so you do not repeat what is already listed.
+Read first: CLAUDE.md, docs/rulebook.md (the single source of truth), docs/rulebook-engine-notes.md, docs/architecture.md, docs/protocol.md, docs/deploy.md, docs/bonus-awards.md, docs/balance/b6-report.md, docs/next-steps.md, docs/robot-report-2026-11-30.md, and the two earlier reviews (docs/review-2026-11-17.md, the oldest, and docs/review-2026-11-14.md, the end-of-B1 review) so you do not repeat what is already listed.
 
-Scope: everything merged after the end-of-B1 review (PRs #24 onwards: the review fixes, B2a/B2b UI and animation, B3 rematch, B4 zoom and phone layout, B5 deploy and hardening, the B5 follow-up that serves the web client, B6 bots and balance content, B7 part 1 and later B7 work), plus the open P3 list of the end-of-B1 review (docs/next-steps.md, "P3, open"): say for each whether it still applies.
+Scope: everything merged after the end-of-B1 review (PRs #24 onwards: the review fixes, B2a/B2b UI and animation, B3 rematch, B4 zoom and phone layout, B5 deploy and hardening, the B5 follow-up that serves the web client, B6 bots and balance content, B7 part 1, and B7 part 2 in PR #36: the robot playtests, the testing-only timer variables, the ?robot=1 hook and data-action attributes, the "away host hands the role on" rule, and the card-keeping skip in animation.ts), plus the open P3 list of the end-of-B1 review (docs/next-steps.md, "P3, open"): say for each whether it still applies.
 
 Look for, in this order:
 1. Rule bugs against docs/rulebook.md and the notes log (engine, and anything the client or server decides).
-2. Leaks of hidden information (seed, RNG, deck order, the secret awards and stats) to any client before the result, on every path: update, snapshot, welcome, rejoin, rematch, restore, logs.
-3. Ways a game gets stuck, a seat is lost, or tabs disagree (seq/rev, animation queue vs view, timers, reconnect budget, rematch, restore after a restart).
-4. Server safety for a public link: limits, Origin, the HTTP file handler, saved-room files, logs, what a hostile client can send.
+2. Leaks of hidden information (seed, RNG, deck order, the secret awards and stats) to any client before the result, on every path: update, snapshot, welcome, rejoin, rematch, restore, logs, and the ?robot=1 hook.
+3. Ways a game gets stuck, a seat is lost, or tabs disagree (seq/rev, animation queue vs view, timers, reconnect budget, host hand-over, rematch, restore after a restart).
+4. Server safety for a public link: limits, Origin, the HTTP file handler, saved-room files, logs, the testing-only timer variables, what a hostile client can send.
 5. Client problems on phones and desktop: layout, zoom, animation, reduced motion, the awards reveal, accessibility basics.
-6. Tests that are missing or test the wrong thing; docs that drifted from the code.
+6. Tests that are missing or test the wrong thing (including tests that would still pass if the code were wrong); docs that drifted from the code.
 
-Write docs/review-<today's date>.md: a summary, then P1 (breaks a game, loses a seat, leaks, unsafe), P2 (wrong or confusing, design points for the designer), P3 (hardening, polish, tests, docs), each with file:line references, how you found it (a test you ran, a trace, a reading), and a suggested fix. Measure where you can (run the tests, the playtest script, pnpm sim, small scripts in a scratch folder) and say what you could not check. End with a short list of questions for the designer.
+Write docs/review-<today's date>.md: a summary, then P1 (breaks a game, loses a seat, leaks, unsafe), P2 (wrong or confusing, design points for the designer), P3 (hardening, polish, tests, docs), each with file:line references, how you found it (a test you ran, a trace, a reading), and a suggested fix. Measure where you can (run the tests, the playtest scripts, pnpm robot (short profile; docs/playtest-b7.md "Robot playtests"), pnpm sim, small scripts in a scratch folder) and say what you could not check. End with a short list of questions for the designer.
 
 Rules: no code changes except the review file and its line in CLAUDE.md "Read first" and Status (review written, nothing fixed). One PR from a new branch off origin/main with that commit. Mark this review session done in docs/next-sessions.md. Open the PR; do not merge.
 ```
@@ -70,7 +72,7 @@ Rules: no code changes except the review file and its line in CLAUDE.md "Read fi
 ### 2b. The fixes [OPUS]
 
 ```text
-This session fixes the end-of-Milestone-B review [OPUS].
+This session fixes the end-of-Milestone-B review [OPUS, high effort].
 
 Read first: CLAUDE.md (Status), the newest docs/review-*.md (the end-of-Milestone-B review), docs/rulebook.md, docs/rulebook-engine-notes.md, docs/architecture.md, docs/protocol.md, docs/next-steps.md.
 
